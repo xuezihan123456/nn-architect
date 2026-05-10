@@ -32,3 +32,10 @@ desktop.ini
 # Claude Code / OMC
 .claude/
 .superpowers/
+.omc/
+.omx/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/

@@ -4,14 +4,27 @@ import type {
   LayerType,
   Shape,
   Conv2dParams,
+  ConvTranspose2dParams,
+  Conv1dParams,
+  ConvTranspose1dParams,
+  DepthwiseConv2dParams,
+  SeparableConv2dParams,
   LinearParams,
   MaxPool2dParams,
+  AvgPool2dParams,
   AdaptiveAvgPool2dParams,
   BatchNorm2dParams,
+  GroupNormParams,
+  LayerNormParams,
   FlattenParams,
   ReshapeParams,
   MultiHeadAttentionParams,
   DropoutParams,
+  EmbeddingParams,
+  PositionalEncodingParams,
+  LSTMParams,
+  GRUParams,
+  RNNParams,
   SplitParams,
   MergeParams,
 } from "../types";
@@ -27,6 +40,14 @@ export function formatShape(shape: number[]): string {
   // 第一维始终替换为 B（batch）
   const dims = ["B", ...shape.slice(1).map(String)];
   return `[${dims.join(", ")}]`;
+}
+
+function formatPythonTuple(values: number[]): string {
+  return values.length === 1 ? `(${values[0]},)` : `(${values.join(", ")})`;
+}
+
+function formatPythonBool(value: boolean): string {
+  return value ? "True" : "False";
 }
 
 // ---------------------------------------------------------------------------
@@ -48,6 +69,32 @@ function generateInitLine(
         p as Conv2dParams;
       return `self.${varName} = nn.Conv2d(${in_channels}, ${out_channels}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding})`;
     }
+    case "ConvTranspose2d": {
+      const { in_channels, out_channels, kernel_size, stride, padding, output_padding } =
+        p as ConvTranspose2dParams;
+      return `self.${varName} = nn.ConvTranspose2d(${in_channels}, ${out_channels}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding}, output_padding=${output_padding})`;
+    }
+    case "Conv1d": {
+      const { in_channels, out_channels, kernel_size, stride, padding } =
+        p as Conv1dParams;
+      return `self.${varName} = nn.Conv1d(${in_channels}, ${out_channels}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding})`;
+    }
+    case "ConvTranspose1d": {
+      const { in_channels, out_channels, kernel_size, stride, padding, output_padding } =
+        p as ConvTranspose1dParams;
+      return `self.${varName} = nn.ConvTranspose1d(${in_channels}, ${out_channels}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding}, output_padding=${output_padding})`;
+    }
+    case "DepthwiseConv2d": {
+      const { in_channels, kernel_size, stride, padding, depth_multiplier } =
+        p as DepthwiseConv2dParams;
+      return `self.${varName} = nn.Conv2d(${in_channels}, ${in_channels * depth_multiplier}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding}, groups=${in_channels})`;
+    }
+    case "SeparableConv2d": {
+      const { in_channels, out_channels, kernel_size, stride, padding, depth_multiplier } =
+        p as SeparableConv2dParams;
+      const depthwiseChannels = in_channels * depth_multiplier;
+      return `self.${varName} = nn.Sequential(nn.Conv2d(${in_channels}, ${depthwiseChannels}, kernel_size=${kernel_size}, stride=${stride}, padding=${padding}, groups=${in_channels}, bias=False), nn.Conv2d(${depthwiseChannels}, ${out_channels}, kernel_size=1))`;
+    }
     case "Linear": {
       const { in_features, out_features } = p as LinearParams;
       return `self.${varName} = nn.Linear(${in_features}, ${out_features})`;
@@ -56,6 +103,12 @@ function generateInitLine(
       const { kernel_size, stride, padding } = p as MaxPool2dParams;
       return `self.${varName} = nn.MaxPool2d(kernel_size=${kernel_size}, stride=${stride}, padding=${padding})`;
     }
+    case "AvgPool2d": {
+      const { kernel_size, stride, padding } = p as AvgPool2dParams;
+      return `self.${varName} = nn.AvgPool2d(kernel_size=${kernel_size}, stride=${stride}, padding=${padding})`;
+    }
+    case "GlobalAvgPool2d":
+      return `self.${varName} = nn.AdaptiveAvgPool2d((1, 1))`;
     case "AdaptiveAvgPool2d": {
       const { output_size } = p as AdaptiveAvgPool2dParams;
       return `self.${varName} = nn.AdaptiveAvgPool2d((${output_size.join(", ")}))`;
@@ -63,6 +116,14 @@ function generateInitLine(
     case "BatchNorm2d": {
       const { num_features } = p as BatchNorm2dParams;
       return `self.${varName} = nn.BatchNorm2d(${num_features})`;
+    }
+    case "GroupNorm": {
+      const { num_groups, num_channels, eps } = p as GroupNormParams;
+      return `self.${varName} = nn.GroupNorm(${num_groups}, ${num_channels}, eps=${eps ?? 0.00001})`;
+    }
+    case "LayerNorm": {
+      const { normalized_shape, eps } = p as LayerNormParams;
+      return `self.${varName} = nn.LayerNorm(${formatPythonTuple(normalized_shape)}, eps=${eps ?? 0.00001})`;
     }
     case "Flatten": {
       const { start_dim, end_dim } = p as FlattenParams;
@@ -79,12 +140,41 @@ function generateInitLine(
     case "ReLU":
       // 使用 F.relu()，不需要 init 定义
       return null;
+    case "GELU":
+      return `self.${varName} = nn.GELU()`;
+    case "SiLU":
+      return `self.${varName} = nn.SiLU()`;
+    case "Sigmoid":
+      return `self.${varName} = nn.Sigmoid()`;
+    case "Tanh":
+      return `self.${varName} = nn.Tanh()`;
     case "Dropout": {
       const { p: prob } = p as DropoutParams;
       return `self.${varName} = nn.Dropout(p=${prob})`;
     }
+    case "Embedding": {
+      const { vocab_size, embed_dim } = p as EmbeddingParams;
+      return `self.${varName} = nn.Embedding(${vocab_size}, ${embed_dim})`;
+    }
+    case "PositionalEncoding": {
+      const { embed_dim, max_len } = p as PositionalEncodingParams;
+      return `self.${varName} = nn.Identity()  # PositionalEncoding placeholder: embed_dim=${embed_dim}, max_len=${max_len}`;
+    }
+    case "LSTM": {
+      const { input_size, hidden_size, num_layers, bidirectional, batch_first } = p as LSTMParams;
+      return `self.${varName} = nn.LSTM(input_size=${input_size}, hidden_size=${hidden_size}, num_layers=${num_layers}, bidirectional=${formatPythonBool(bidirectional)}, batch_first=${formatPythonBool(batch_first)})`;
+    }
+    case "GRU": {
+      const { input_size, hidden_size, num_layers, bidirectional, batch_first } = p as GRUParams;
+      return `self.${varName} = nn.GRU(input_size=${input_size}, hidden_size=${hidden_size}, num_layers=${num_layers}, bidirectional=${formatPythonBool(bidirectional)}, batch_first=${formatPythonBool(batch_first)})`;
+    }
+    case "RNN": {
+      const { input_size, hidden_size, num_layers, bidirectional, batch_first } = p as RNNParams;
+      return `self.${varName} = nn.RNN(input_size=${input_size}, hidden_size=${hidden_size}, num_layers=${num_layers}, bidirectional=${formatPythonBool(bidirectional)}, batch_first=${formatPythonBool(batch_first)})`;
+    }
     case "Split":
     case "Merge":
+    case "ResidualAdd":
       // Split/Merge 是控制流节点，不需要 init 定义
       return null;
     default:
@@ -102,12 +192,27 @@ function generateForwardLine(
 ): string {
   switch (node.type) {
     case "Conv2d":
+    case "ConvTranspose2d":
+    case "Conv1d":
+    case "ConvTranspose1d":
+    case "DepthwiseConv2d":
+    case "SeparableConv2d":
     case "Linear":
     case "MaxPool2d":
+    case "AvgPool2d":
     case "AdaptiveAvgPool2d":
+    case "GlobalAvgPool2d":
     case "BatchNorm2d":
+    case "GroupNorm":
+    case "LayerNorm":
     case "Flatten":
     case "Dropout":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh":
+    case "Embedding":
+    case "PositionalEncoding":
       return `x = self.${varName}(x)`;
     case "Reshape": {
       const { target_shape } = node.params as ReshapeParams;
@@ -117,6 +222,10 @@ function generateForwardLine(
     }
     case "MultiHeadAttention":
       return `x, _ = self.${varName}(x, x, x)`;
+    case "LSTM":
+    case "GRU":
+    case "RNN":
+      return `x, _ = self.${varName}(x)`;
     case "ReLU":
       return `x = F.relu(x)`;
     case "Split":
@@ -130,6 +239,8 @@ function generateForwardLine(
         return `# Merge (concat, dim=${mergeParams.dim})`;
       }
     }
+    case "ResidualAdd":
+      return `# ResidualAdd (add)`;
     default:
       return `x = self.${varName}(x)`;
   }
@@ -192,17 +303,36 @@ function topologicalSort(graph: NetworkGraph): NetworkNode[] {
 function makeVarName(type: LayerType, index: number): string {
   const prefix: Record<LayerType, string> = {
     Conv2d: "conv",
+    ConvTranspose2d: "deconv",
+    Conv1d: "conv1d",
+    ConvTranspose1d: "deconv1d",
+    DepthwiseConv2d: "dwconv",
+    SeparableConv2d: "sepconv",
     Linear: "fc",
     MaxPool2d: "pool",
+    AvgPool2d: "avg_pool",
     AdaptiveAvgPool2d: "adaptive_pool",
+    GlobalAvgPool2d: "global_avg_pool",
     BatchNorm2d: "bn",
+    GroupNorm: "gn",
+    LayerNorm: "ln",
     Flatten: "flatten",
     Reshape: "reshape",
     MultiHeadAttention: "attn",
     ReLU: "relu",
+    GELU: "gelu",
+    SiLU: "silu",
+    Sigmoid: "sigmoid",
+    Tanh: "tanh",
     Dropout: "dropout",
+    Embedding: "embedding",
+    PositionalEncoding: "pos_encoding",
+    LSTM: "lstm",
+    GRU: "gru",
+    RNN: "rnn",
     Split: "split",
     Merge: "merge",
+    ResidualAdd: "residual_add",
   };
   return `${prefix[type] ?? type.toLowerCase()}${index + 1}`;
 }
@@ -285,14 +415,14 @@ function generateDAGForward(
         nodeOutputVar.set(`${node.id}_to_${targetId}`, `x_branch_${i}`);
       });
       nodeOutputVar.set(node.id, inputVar); // fallback
-    } else if (node.type === "Merge") {
+    } else if (node.type === "Merge" || node.type === "ResidualAdd") {
       const mergeParams = node.params as MergeParams;
       const branchVars = sources.map((s) => {
         // 检查是否有 Split 到 Merge 的映射
         return nodeOutputVar.get(`${s}_to_${node.id}`) ?? nodeOutputVar.get(s) ?? "x";
       });
       const outputVar = `x`;
-      if (mergeParams.mode === "add") {
+      if (node.type === "ResidualAdd" || mergeParams.mode === "add") {
         forwardLines.push(`${outputVar} = ${branchVars.join(" + ")}  # Merge(add)  ${shapeComment}`);
       } else {
         forwardLines.push(`${outputVar} = torch.cat([${branchVars.join(", ")}], dim=${mergeParams.dim})  # Merge(concat)  ${shapeComment}`);

@@ -3,13 +3,26 @@ import type {
   Shape,
   LayerParamsMap,
   Conv2dParams,
+  ConvTranspose2dParams,
+  Conv1dParams,
+  ConvTranspose1dParams,
+  DepthwiseConv2dParams,
+  SeparableConv2dParams,
   LinearParams,
   MaxPool2dParams,
+  AvgPool2dParams,
   AdaptiveAvgPool2dParams,
   BatchNorm2dParams,
+  GroupNormParams,
+  LayerNormParams,
   FlattenParams,
   ReshapeParams,
   MultiHeadAttentionParams,
+  EmbeddingParams,
+  PositionalEncodingParams,
+  LSTMParams,
+  GRUParams,
+  RNNParams,
   SplitParams,
   MergeParams,
   NetworkGraph,
@@ -35,6 +48,58 @@ export function validateLayerParams<T extends LayerType>(
       requireNonNegativeInt(p.padding, "padding");
       break;
     }
+    case "ConvTranspose2d": {
+      const p = params as ConvTranspose2dParams;
+      requirePositiveInt(p.in_channels, "in_channels");
+      requirePositiveInt(p.out_channels, "out_channels");
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      requireNonNegativeInt(p.output_padding, "output_padding");
+      if (p.output_padding >= p.stride)
+        throw new Error("ConvTranspose2d: output_padding 必须小于 stride");
+      break;
+    }
+    case "Conv1d": {
+      const p = params as Conv1dParams;
+      requirePositiveInt(p.in_channels, "in_channels");
+      requirePositiveInt(p.out_channels, "out_channels");
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      break;
+    }
+    case "ConvTranspose1d": {
+      const p = params as ConvTranspose1dParams;
+      requirePositiveInt(p.in_channels, "in_channels");
+      requirePositiveInt(p.out_channels, "out_channels");
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      requireNonNegativeInt(p.output_padding, "output_padding");
+      if (p.output_padding >= p.stride)
+        throw new Error("ConvTranspose1d: output_padding 必须小于 stride");
+      break;
+    }
+    case "DepthwiseConv2d": {
+      const p = params as DepthwiseConv2dParams;
+      requirePositiveInt(p.in_channels, "in_channels");
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      requirePositiveInt(p.depth_multiplier, "depth_multiplier");
+      break;
+    }
+    case "SeparableConv2d": {
+      const p = params as SeparableConv2dParams;
+      requirePositiveInt(p.in_channels, "in_channels");
+      requirePositiveInt(p.out_channels, "out_channels");
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      requirePositiveInt(p.depth_multiplier, "depth_multiplier");
+      break;
+    }
     case "Linear": {
       const p = params as LinearParams;
       requirePositiveInt(p.in_features, "in_features");
@@ -48,6 +113,15 @@ export function validateLayerParams<T extends LayerType>(
       requireNonNegativeInt(p.padding, "padding");
       break;
     }
+    case "AvgPool2d": {
+      const p = params as AvgPool2dParams;
+      requirePositiveInt(p.kernel_size, "kernel_size");
+      requirePositiveInt(p.stride, "stride");
+      requireNonNegativeInt(p.padding, "padding");
+      break;
+    }
+    case "GlobalAvgPool2d":
+      break;
     case "AdaptiveAvgPool2d": {
       const p = params as AdaptiveAvgPool2dParams;
       if (!Array.isArray(p.output_size) || p.output_size.length !== 2)
@@ -61,6 +135,23 @@ export function validateLayerParams<T extends LayerType>(
     case "BatchNorm2d": {
       const p = params as BatchNorm2dParams;
       requirePositiveInt(p.num_features, "num_features");
+      break;
+    }
+    case "GroupNorm": {
+      const p = params as GroupNormParams;
+      requirePositiveInt(p.num_groups, "num_groups");
+      requirePositiveInt(p.num_channels, "num_channels");
+      if (p.num_channels % p.num_groups !== 0)
+        throw new Error("GroupNorm: num_channels 必须能被 num_groups 整除");
+      if (p.eps !== undefined && p.eps <= 0)
+        throw new Error("GroupNorm: eps 必须为正数");
+      break;
+    }
+    case "LayerNorm": {
+      const p = params as LayerNormParams;
+      validatePositiveIntArray(p.normalized_shape, "LayerNorm", "normalized_shape");
+      if (p.eps !== undefined && p.eps <= 0)
+        throw new Error("LayerNorm: eps 必须为正数");
       break;
     }
     case "Flatten": {
@@ -99,11 +190,40 @@ export function validateLayerParams<T extends LayerType>(
       break;
     }
     case "ReLU":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh":
       break;
     case "Dropout": {
       const p = params as { p: number };
       if (p.p < 0 || p.p > 1)
         throw new Error("Dropout: p 必须在 [0, 1] 范围内");
+      break;
+    }
+    case "Embedding": {
+      const p = params as EmbeddingParams;
+      requirePositiveInt(p.vocab_size, "vocab_size");
+      requirePositiveInt(p.embed_dim, "embed_dim");
+      break;
+    }
+    case "PositionalEncoding": {
+      const p = params as PositionalEncodingParams;
+      requirePositiveInt(p.embed_dim, "embed_dim");
+      requirePositiveInt(p.max_len, "max_len");
+      break;
+    }
+    case "LSTM":
+    case "GRU":
+    case "RNN": {
+      const p = params as LSTMParams | GRUParams | RNNParams;
+      requirePositiveInt(p.input_size, "input_size");
+      requirePositiveInt(p.hidden_size, "hidden_size");
+      requirePositiveInt(p.num_layers, "num_layers");
+      if (typeof p.bidirectional !== "boolean")
+        throw new Error(`${layerType}: bidirectional 必须为 boolean`);
+      if (typeof p.batch_first !== "boolean")
+        throw new Error(`${layerType}: batch_first 必须为 boolean`);
       break;
     }
     case "Split": {
@@ -122,6 +242,8 @@ export function validateLayerParams<T extends LayerType>(
       }
       break;
     }
+    case "ResidualAdd":
+      break;
     default:
       throw new Error(`未知的层类型: ${layerType}`);
   }
@@ -164,6 +286,99 @@ function calcConv2d(input: Shape, params: Conv2dParams): Shape {
     );
 
   return [B, params.out_channels, H_out, W_out]; // [B, C_out, H_out, W_out]
+}
+
+function calcConvTranspose2d(input: Shape, params: ConvTranspose2dParams): Shape {
+  assertRank(input, 4, "ConvTranspose2d");
+  const [B, C_in, H_in, W_in] = input;
+  if (C_in !== params.in_channels)
+    throw new Error(
+      `ConvTranspose2d: 输入通道数 ${C_in} 与 in_channels ${params.in_channels} 不匹配`
+    );
+
+  const H_out =
+    (H_in - 1) * params.stride - 2 * params.padding + params.kernel_size + params.output_padding;
+  const W_out =
+    (W_in - 1) * params.stride - 2 * params.padding + params.kernel_size + params.output_padding;
+
+  if (H_out <= 0 || W_out <= 0)
+    throw new Error(
+      `ConvTranspose2d: 输出空间维度为非正数 (H_out=${H_out}, W_out=${W_out})`
+    );
+
+  return [B, params.out_channels, H_out, W_out];
+}
+
+function calcConv1d(input: Shape, params: Conv1dParams): Shape {
+  assertRank(input, 3, "Conv1d");
+  const [B, C_in, L_in] = input;
+  if (C_in !== params.in_channels)
+    throw new Error(
+      `Conv1d: 输入通道数 ${C_in} 与 in_channels ${params.in_channels} 不匹配`
+    );
+
+  const L_out =
+    Math.floor((L_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  if (L_out <= 0)
+    throw new Error(`Conv1d: 输出长度为非正数 (L_out=${L_out})`);
+
+  return [B, params.out_channels, L_out];
+}
+
+function calcConvTranspose1d(input: Shape, params: ConvTranspose1dParams): Shape {
+  assertRank(input, 3, "ConvTranspose1d");
+  const [B, C_in, L_in] = input;
+  if (C_in !== params.in_channels)
+    throw new Error(
+      `ConvTranspose1d: 输入通道数 ${C_in} 与 in_channels ${params.in_channels} 不匹配`
+    );
+
+  const L_out =
+    (L_in - 1) * params.stride - 2 * params.padding + params.kernel_size + params.output_padding;
+  if (L_out <= 0)
+    throw new Error(`ConvTranspose1d: 输出长度为非正数 (L_out=${L_out})`);
+
+  return [B, params.out_channels, L_out];
+}
+
+function calcDepthwiseConv2d(input: Shape, params: DepthwiseConv2dParams): Shape {
+  assertRank(input, 4, "DepthwiseConv2d");
+  const [B, C_in, H_in, W_in] = input;
+  if (C_in !== params.in_channels)
+    throw new Error(
+      `DepthwiseConv2d: 输入通道数 ${C_in} 与 in_channels ${params.in_channels} 不匹配`
+    );
+
+  const H_out =
+    Math.floor((H_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  const W_out =
+    Math.floor((W_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  if (H_out <= 0 || W_out <= 0)
+    throw new Error(
+      `DepthwiseConv2d: 输出空间维度为非正数 (H_out=${H_out}, W_out=${W_out})`
+    );
+
+  return [B, params.in_channels * params.depth_multiplier, H_out, W_out];
+}
+
+function calcSeparableConv2d(input: Shape, params: SeparableConv2dParams): Shape {
+  assertRank(input, 4, "SeparableConv2d");
+  const [B, C_in, H_in, W_in] = input;
+  if (C_in !== params.in_channels)
+    throw new Error(
+      `SeparableConv2d: 输入通道数 ${C_in} 与 in_channels ${params.in_channels} 不匹配`
+    );
+
+  const H_out =
+    Math.floor((H_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  const W_out =
+    Math.floor((W_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  if (H_out <= 0 || W_out <= 0)
+    throw new Error(
+      `SeparableConv2d: 输出空间维度为非正数 (H_out=${H_out}, W_out=${W_out})`
+    );
+
+  return [B, params.out_channels, H_out, W_out];
 }
 
 /**
@@ -218,6 +433,23 @@ function calcMaxPool2d(input: Shape, params: MaxPool2dParams): Shape {
   return [B, C, H_out, W_out]; // [B, C, H_out, W_out]
 }
 
+function calcAvgPool2d(input: Shape, params: AvgPool2dParams): Shape {
+  assertRank(input, 4, "AvgPool2d");
+  const [B, C, H_in, W_in] = input;
+
+  const H_out =
+    Math.floor((H_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+  const W_out =
+    Math.floor((W_in + 2 * params.padding - params.kernel_size) / params.stride) + 1;
+
+  if (H_out <= 0 || W_out <= 0)
+    throw new Error(
+      `AvgPool2d: 输出空间维度为非正数 (H_out=${H_out}, W_out=${W_out})`
+    );
+
+  return [B, C, H_out, W_out];
+}
+
 /**
  * AdaptiveAvgPool2d 输出形状计算
  *
@@ -230,6 +462,12 @@ function calcAdaptiveAvgPool2d(input: Shape, params: AdaptiveAvgPool2dParams): S
   assertRank(input, 4, "AdaptiveAvgPool2d");
   const [B, C] = input;
   return [B, C, params.output_size[0], params.output_size[1]]; // [B, C, H_out, W_out]
+}
+
+function calcGlobalAvgPool2d(input: Shape): Shape {
+  assertRank(input, 4, "GlobalAvgPool2d");
+  const [B, C] = input;
+  return [B, C, 1, 1];
 }
 
 /**
@@ -249,6 +487,32 @@ function calcBatchNorm2d(input: Shape, params: BatchNorm2dParams): Shape {
     );
 
   return [...input]; // [B, C, H, W] 不变
+}
+
+function calcGroupNorm(input: Shape, params: GroupNormParams): Shape {
+  if (input.length < 2)
+    throw new Error("GroupNorm: 输入至少需要 [B, C] 两维");
+  const C = input[1];
+  if (C !== params.num_channels)
+    throw new Error(
+      `GroupNorm: 输入通道数 ${C} 与 num_channels ${params.num_channels} 不匹配`
+    );
+  return [...input];
+}
+
+function calcLayerNorm(input: Shape, params: LayerNormParams): Shape {
+  const normalized = params.normalized_shape;
+  if (normalized.length > input.length)
+    throw new Error("LayerNorm: normalized_shape 维度不能超过输入维度");
+
+  const suffix = input.slice(input.length - normalized.length);
+  const matches = suffix.every((dim, index) => dim === normalized[index]);
+  if (!matches)
+    throw new Error(
+      `LayerNorm: 输入末尾维度 [${suffix.join(", ")}] 与 normalized_shape [${normalized.join(", ")}] 不匹配`
+    );
+
+  return [...input];
 }
 
 /**
@@ -340,6 +604,45 @@ function calcMultiHeadAttention(
   return [B, seq_len, params.embed_dim]; // [B, seq_len, embed_dim]
 }
 
+function calcEmbedding(input: Shape, params: EmbeddingParams): Shape {
+  if (input.length < 1)
+    throw new Error("Embedding: 输入至少需要 1 维 token 索引");
+  return [...input, params.embed_dim];
+}
+
+function calcPositionalEncoding(input: Shape, params: PositionalEncodingParams): Shape {
+  assertRank(input, 3, "PositionalEncoding");
+  const seqLen = input[1];
+  const embedDim = input[2];
+  if (embedDim !== params.embed_dim)
+    throw new Error(
+      `PositionalEncoding: 输入 embed_dim ${embedDim} 与参数 embed_dim ${params.embed_dim} 不匹配`
+    );
+  if (seqLen > params.max_len)
+    throw new Error(
+      `PositionalEncoding: 序列长度 ${seqLen} 超过 max_len ${params.max_len}`
+    );
+  return [...input];
+}
+
+function calcRecurrent(
+  input: Shape,
+  params: LSTMParams | GRUParams | RNNParams,
+  layerName: string
+): Shape {
+  assertRank(input, 3, layerName);
+  const featureDim = params.batch_first ? input[2] : input[2];
+  if (featureDim !== params.input_size)
+    throw new Error(
+      `${layerName}: 输入特征数 ${featureDim} 与 input_size ${params.input_size} 不匹配`
+    );
+  const directions = params.bidirectional ? 2 : 1;
+  const outputSize = params.hidden_size * directions;
+  return params.batch_first
+    ? [input[0], input[1], outputSize]
+    : [input[0], input[1], outputSize];
+}
+
 /**
  * ReLU / Dropout: shape 保持不变（element-wise 操作）
  *
@@ -393,14 +696,32 @@ export function calculateOutputShape<T extends LayerType>(
   switch (layerType) {
     case "Conv2d":
       return calcConv2d(inputShape, params as Conv2dParams);
+    case "ConvTranspose2d":
+      return calcConvTranspose2d(inputShape, params as ConvTranspose2dParams);
+    case "Conv1d":
+      return calcConv1d(inputShape, params as Conv1dParams);
+    case "ConvTranspose1d":
+      return calcConvTranspose1d(inputShape, params as ConvTranspose1dParams);
+    case "DepthwiseConv2d":
+      return calcDepthwiseConv2d(inputShape, params as DepthwiseConv2dParams);
+    case "SeparableConv2d":
+      return calcSeparableConv2d(inputShape, params as SeparableConv2dParams);
     case "Linear":
       return calcLinear(inputShape, params as LinearParams);
     case "MaxPool2d":
       return calcMaxPool2d(inputShape, params as MaxPool2dParams);
+    case "AvgPool2d":
+      return calcAvgPool2d(inputShape, params as AvgPool2dParams);
     case "AdaptiveAvgPool2d":
       return calcAdaptiveAvgPool2d(inputShape, params as AdaptiveAvgPool2dParams);
+    case "GlobalAvgPool2d":
+      return calcGlobalAvgPool2d(inputShape);
     case "BatchNorm2d":
       return calcBatchNorm2d(inputShape, params as BatchNorm2dParams);
+    case "GroupNorm":
+      return calcGroupNorm(inputShape, params as GroupNormParams);
+    case "LayerNorm":
+      return calcLayerNorm(inputShape, params as LayerNormParams);
     case "Flatten":
       return calcFlatten(inputShape, params as FlattenParams);
     case "Reshape":
@@ -410,12 +731,28 @@ export function calculateOutputShape<T extends LayerType>(
         inputShape,
         params as MultiHeadAttentionParams
       );
+    case "Embedding":
+      return calcEmbedding(inputShape, params as EmbeddingParams);
+    case "PositionalEncoding":
+      return calcPositionalEncoding(inputShape, params as PositionalEncodingParams);
+    case "LSTM":
+      return calcRecurrent(inputShape, params as LSTMParams, "LSTM");
+    case "GRU":
+      return calcRecurrent(inputShape, params as GRUParams, "GRU");
+    case "RNN":
+      return calcRecurrent(inputShape, params as RNNParams, "RNN");
     case "ReLU":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh":
     case "Dropout":
       return calcIdentity(inputShape);
     case "Split":
       return calcSplit(inputShape);
     case "Merge":
+      return calcMerge(inputShape);
+    case "ResidualAdd":
       return calcMerge(inputShape);
     default:
       throw new Error(`未知的层类型: ${layerType}`);
@@ -496,9 +833,10 @@ export function recalcGraphShapes(graph: NetworkGraph): NetworkNode[] {
       const inputShapes = sources.map((s) => shapeMap.get(s)).filter((s): s is Shape => s !== null);
       if (inputShapes.length === 0) {
         inShape = null;
-      } else if (node.type === "Merge") {
+      } else if (node.type === "Merge" || node.type === "ResidualAdd") {
         const mergeParams = node.params as MergeParams;
-        if (mergeParams.mode === "add") {
+        const mode = node.type === "ResidualAdd" ? "add" : mergeParams.mode;
+        if (mode === "add") {
           // add 模式：验证所有输入 shape 相同
           const ref = inputShapes[0];
           const allSame = inputShapes.every(
@@ -533,7 +871,7 @@ export function recalcGraphShapes(graph: NetworkGraph): NetworkNode[] {
     let outShape: Shape | null = null;
     if (inShape !== null) {
       try {
-        if (node.type === "Merge" && sources.length > 1) {
+        if ((node.type === "Merge" || node.type === "ResidualAdd") && sources.length > 1) {
           // Merge 的 shape 已在上面计算好，直接使用 inShape 作为输出
           outShape = inShape;
         } else {
@@ -579,4 +917,13 @@ function requirePositiveInt(value: number, name: string): void {
 function requireNonNegativeInt(value: number, name: string): void {
   if (!Number.isInteger(value) || value < 0)
     throw new Error(`${name} 必须为非负整数，收到 ${value}`);
+}
+
+function validatePositiveIntArray(value: number[], layer: string, name: string): void {
+  if (!Array.isArray(value) || value.length === 0)
+    throw new Error(`${layer}: ${name} 必须为非空数组`);
+  for (const dim of value) {
+    if (!Number.isInteger(dim) || dim <= 0)
+      throw new Error(`${layer}: ${name} 中的维度必须为正整数，收到 ${dim}`);
+  }
 }

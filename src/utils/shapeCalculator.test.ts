@@ -125,6 +125,156 @@ describe("MaxPool2d", () => {
 });
 
 // ===========================================================================
+// v2 layer shape support
+// ===========================================================================
+describe("v2 layer shape support", () => {
+  it("calculates ConvTranspose2d output shape", () => {
+    const out = calculateOutputShape([1, 16, 16, 16], "ConvTranspose2d" as never, {
+      in_channels: 16,
+      out_channels: 8,
+      kernel_size: 4,
+      stride: 2,
+      padding: 1,
+      output_padding: 0,
+    } as never);
+    expect(out).toEqual([1, 8, 32, 32]);
+  });
+
+  it("validates GroupNorm channels and keeps shape", () => {
+    const out = calculateOutputShape([2, 32, 8, 8], "GroupNorm" as never, {
+      num_groups: 8,
+      num_channels: 32,
+    } as never);
+    expect(out).toEqual([2, 32, 8, 8]);
+
+    expect(() =>
+      calculateOutputShape([2, 24, 8, 8], "GroupNorm" as never, {
+        num_groups: 8,
+        num_channels: 32,
+      } as never)
+    ).toThrow("GroupNorm");
+  });
+
+  it("validates LayerNorm normalized suffix", () => {
+    const out = calculateOutputShape([2, 10, 64], "LayerNorm" as never, {
+      normalized_shape: [64],
+      eps: 0.00001,
+    } as never);
+    expect(out).toEqual([2, 10, 64]);
+
+    expect(() =>
+      calculateOutputShape([2, 10, 32], "LayerNorm" as never, {
+        normalized_shape: [64],
+        eps: 0.00001,
+      } as never)
+    ).toThrow("LayerNorm");
+  });
+
+  it("keeps shape for v2 activation layers", () => {
+    for (const layerType of ["GELU", "SiLU", "Sigmoid", "Tanh"] as const) {
+      expect(calculateOutputShape([1, 16, 8, 8], layerType as never, {} as never)).toEqual([
+        1,
+        16,
+        8,
+        8,
+      ]);
+    }
+  });
+
+  it("calculates AvgPool2d and GlobalAvgPool2d output shapes", () => {
+    expect(
+      calculateOutputShape([1, 8, 32, 32], "AvgPool2d" as never, {
+        kernel_size: 2,
+        stride: 2,
+        padding: 0,
+      } as never)
+    ).toEqual([1, 8, 16, 16]);
+
+    expect(calculateOutputShape([1, 8, 7, 5], "GlobalAvgPool2d" as never, {} as never)).toEqual([
+      1,
+      8,
+      1,
+      1,
+    ]);
+  });
+
+  it("calculates sequence and embedding layer shapes", () => {
+    expect(
+      calculateOutputShape([2, 12], "Embedding" as never, {
+        vocab_size: 1000,
+        embed_dim: 64,
+      } as never)
+    ).toEqual([2, 12, 64]);
+
+    expect(
+      calculateOutputShape([2, 12, 64], "PositionalEncoding" as never, {
+        embed_dim: 64,
+        max_len: 128,
+      } as never)
+    ).toEqual([2, 12, 64]);
+
+    expect(
+      calculateOutputShape([2, 12, 64], "LSTM" as never, {
+        input_size: 64,
+        hidden_size: 32,
+        num_layers: 1,
+        bidirectional: true,
+        batch_first: true,
+      } as never)
+    ).toEqual([2, 12, 64]);
+  });
+
+  it("calculates 1d and efficient convolution shapes", () => {
+    expect(
+      calculateOutputShape([1, 4, 32], "Conv1d" as never, {
+        in_channels: 4,
+        out_channels: 12,
+        kernel_size: 3,
+        stride: 2,
+        padding: 1,
+      } as never)
+    ).toEqual([1, 12, 16]);
+
+    expect(
+      calculateOutputShape([1, 12, 16], "ConvTranspose1d" as never, {
+        in_channels: 12,
+        out_channels: 4,
+        kernel_size: 4,
+        stride: 2,
+        padding: 1,
+        output_padding: 0,
+      } as never)
+    ).toEqual([1, 4, 32]);
+
+    expect(
+      calculateOutputShape([1, 8, 16, 16], "DepthwiseConv2d" as never, {
+        in_channels: 8,
+        kernel_size: 3,
+        stride: 1,
+        padding: 1,
+        depth_multiplier: 2,
+      } as never)
+    ).toEqual([1, 16, 16, 16]);
+
+    expect(
+      calculateOutputShape([1, 8, 16, 16], "SeparableConv2d" as never, {
+        in_channels: 8,
+        out_channels: 24,
+        kernel_size: 3,
+        stride: 1,
+        padding: 1,
+        depth_multiplier: 1,
+      } as never)
+    ).toEqual([1, 24, 16, 16]);
+  });
+
+  it("treats ResidualAdd as add-style pass-through", () => {
+    const out = calculateOutputShape([1, 8, 16, 16], "ResidualAdd" as never, {} as never);
+    expect(out).toEqual([1, 8, 16, 16]);
+  });
+});
+
+// ===========================================================================
 // BatchNorm2d
 // ===========================================================================
 describe("BatchNorm2d", () => {
@@ -433,6 +583,27 @@ describe("recalcGraphShapes", () => {
     expect(result[1].outputShape).toEqual([1, 64, 32, 32]);
     expect(result[2].outputShape).toEqual([1, 64, 32, 32]);
     // Merge(add): shape 不变
+    expect(result[3].inputShape).toEqual([1, 64, 32, 32]);
+    expect(result[3].outputShape).toEqual([1, 64, 32, 32]);
+  });
+
+  it("DAG: ResidualAdd requires matching multi-input shapes", () => {
+    const result = recalcGraphShapes({
+      nodes: [
+        { id: "split", type: "Split", params: { num_branches: 2 }, inputShape: null, outputShape: null, position: { x: 0, y: 0 } },
+        { id: "conv_a", type: "Conv2d", params: { in_channels: 64, out_channels: 64, kernel_size: 3, stride: 1, padding: 1 }, inputShape: null, outputShape: null, position: { x: 0, y: 0 } },
+        { id: "conv_b", type: "Conv2d", params: { in_channels: 64, out_channels: 64, kernel_size: 1, stride: 1, padding: 0 }, inputShape: null, outputShape: null, position: { x: 0, y: 0 } },
+        { id: "residual", type: "ResidualAdd" as never, params: {} as never, inputShape: null, outputShape: null, position: { x: 0, y: 0 } },
+      ],
+      edges: [
+        { id: "e1", sourceId: "split", targetId: "conv_a" },
+        { id: "e2", sourceId: "split", targetId: "conv_b" },
+        { id: "e3", sourceId: "conv_a", targetId: "residual" },
+        { id: "e4", sourceId: "conv_b", targetId: "residual" },
+      ],
+      inputShape: [1, 64, 32, 32],
+    });
+
     expect(result[3].inputShape).toEqual([1, 64, 32, 32]);
     expect(result[3].outputShape).toEqual([1, 64, 32, 32]);
   });

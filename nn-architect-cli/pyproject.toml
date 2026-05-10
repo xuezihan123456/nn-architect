@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nn-architect-cli"
+version = "0.1.0"
+description = "Local edge compilation helper for NN-Architect model JSON."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "typer>=0.9",
+]
+
+[project.optional-dependencies]
+onnx = ["torch>=2.0", "onnx>=1.15"]
+coreml = ["torch>=2.0", "onnx>=1.15", "coremltools>=7.0"]
+tflite = ["tensorflow>=2.15"]
+tensorrt = ["torch>=2.0", "onnx>=1.15"]
+openvino = ["torch>=2.0", "onnx>=1.15", "openvino>=2024.0"]
+all = [
+  "torch>=2.0",
+  "onnx>=1.15",
+  "coremltools>=7.0",
+  "tensorflow>=2.15",
+  "openvino>=2024.0",
+]
+test = ["pytest>=8.0"]
+
+[project.scripts]
+nn-architect-cli = "nn_architect_cli.cli:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-p no:cacheprovider"

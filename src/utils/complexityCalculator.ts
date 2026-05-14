@@ -2,10 +2,22 @@ import type {
   NetworkNode,
   LayerType,
   Conv2dParams,
+  ConvTranspose2dParams,
+  Conv1dParams,
+  ConvTranspose1dParams,
+  DepthwiseConv2dParams,
+  SeparableConv2dParams,
   LinearParams,
   BatchNorm2dParams,
+  GroupNormParams,
+  LayerNormParams,
   MultiHeadAttentionParams,
   MaxPool2dParams,
+  AvgPool2dParams,
+  EmbeddingParams,
+  LSTMParams,
+  GRUParams,
+  RNNParams,
 } from "../types";
 
 // ---------------------------------------------------------------------------
@@ -20,6 +32,30 @@ export function countParams(node: NetworkNode): number {
       // weights: out_c * in_c * k * k  +  bias: out_c
       return p.out_channels * p.in_channels * p.kernel_size * p.kernel_size + p.out_channels;
     }
+    case "ConvTranspose2d": {
+      const p = node.params as ConvTranspose2dParams;
+      return p.in_channels * p.out_channels * p.kernel_size * p.kernel_size + p.out_channels;
+    }
+    case "Conv1d": {
+      const p = node.params as Conv1dParams;
+      return p.out_channels * p.in_channels * p.kernel_size + p.out_channels;
+    }
+    case "ConvTranspose1d": {
+      const p = node.params as ConvTranspose1dParams;
+      return p.in_channels * p.out_channels * p.kernel_size + p.out_channels;
+    }
+    case "DepthwiseConv2d": {
+      const p = node.params as DepthwiseConv2dParams;
+      const outChannels = p.in_channels * p.depth_multiplier;
+      return outChannels * p.kernel_size * p.kernel_size + outChannels;
+    }
+    case "SeparableConv2d": {
+      const p = node.params as SeparableConv2dParams;
+      const depthwiseChannels = p.in_channels * p.depth_multiplier;
+      const depthwiseWeights = depthwiseChannels * p.kernel_size * p.kernel_size;
+      const pointwiseWeights = depthwiseChannels * p.out_channels + p.out_channels;
+      return depthwiseWeights + pointwiseWeights;
+    }
     case "Linear": {
       const p = node.params as LinearParams;
       // weights: in_f * out_f  +  bias: out_f
@@ -30,19 +66,46 @@ export function countParams(node: NetworkNode): number {
       // gamma + beta (各 num_features)
       return 2 * p.num_features;
     }
+    case "GroupNorm": {
+      const p = node.params as GroupNormParams;
+      return 2 * p.num_channels;
+    }
+    case "LayerNorm": {
+      const p = node.params as LayerNormParams;
+      const normalizedElements = p.normalized_shape.reduce((a, b) => a * b, 1);
+      return 2 * normalizedElements;
+    }
     case "MultiHeadAttention": {
       const p = node.params as MultiHeadAttentionParams;
       // Q, K, V, out 投影权重 + bias
       return 4 * p.embed_dim * p.embed_dim + 4 * p.embed_dim;
     }
+    case "Embedding": {
+      const p = node.params as EmbeddingParams;
+      return p.vocab_size * p.embed_dim;
+    }
+    case "LSTM":
+      return countRecurrentParams(node.params as LSTMParams, 4);
+    case "GRU":
+      return countRecurrentParams(node.params as GRUParams, 3);
+    case "RNN":
+      return countRecurrentParams(node.params as RNNParams, 1);
     case "ReLU":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh":
     case "Dropout":
     case "Flatten":
     case "Reshape":
     case "Split":
     case "Merge":
+    case "ResidualAdd":
     case "MaxPool2d":
+    case "AvgPool2d":
     case "AdaptiveAvgPool2d":
+    case "GlobalAvgPool2d":
+    case "PositionalEncoding":
       return 0;
     default:
       return 0;
@@ -65,6 +128,34 @@ export function countFLOPs(node: NetworkNode): number {
       const [/*B*/, /*C_out*/, H_out, W_out] = shape;
       return 2 * p.out_channels * p.in_channels * p.kernel_size * p.kernel_size * H_out * W_out;
     }
+    case "ConvTranspose2d": {
+      const p = node.params as ConvTranspose2dParams;
+      const [/*B*/, /*C_out*/, H_out, W_out] = shape;
+      return 2 * p.out_channels * p.in_channels * p.kernel_size * p.kernel_size * H_out * W_out;
+    }
+    case "Conv1d": {
+      const p = node.params as Conv1dParams;
+      const [/*B*/, /*C_out*/, L_out] = shape;
+      return 2 * p.out_channels * p.in_channels * p.kernel_size * L_out;
+    }
+    case "ConvTranspose1d": {
+      const p = node.params as ConvTranspose1dParams;
+      const [/*B*/, /*C_out*/, L_out] = shape;
+      return 2 * p.out_channels * p.in_channels * p.kernel_size * L_out;
+    }
+    case "DepthwiseConv2d": {
+      const p = node.params as DepthwiseConv2dParams;
+      const [/*B*/, C_out, H_out, W_out] = shape;
+      return 2 * C_out * p.kernel_size * p.kernel_size * H_out * W_out;
+    }
+    case "SeparableConv2d": {
+      const p = node.params as SeparableConv2dParams;
+      const [/*B*/, /*C_out*/, H_out, W_out] = shape;
+      const depthwiseChannels = p.in_channels * p.depth_multiplier;
+      const depthwise = 2 * depthwiseChannels * p.kernel_size * p.kernel_size * H_out * W_out;
+      const pointwise = 2 * depthwiseChannels * p.out_channels * H_out * W_out;
+      return depthwise + pointwise;
+    }
     case "Linear": {
       const p = node.params as LinearParams;
       // 2 * in_f * out_f
@@ -75,18 +166,36 @@ export function countFLOPs(node: NetworkNode): number {
       const totalElements = shape.reduce((a, b) => a * b, 1);
       return 4 * totalElements;
     }
+    case "GroupNorm":
+    case "LayerNorm": {
+      const totalElements = shape.reduce((a, b) => a * b, 1);
+      return 4 * totalElements;
+    }
     case "MaxPool2d": {
       const p = node.params as MaxPool2dParams;
       const [/*B*/, C, H_out, W_out] = shape;
       // 每个输出元素需要 k^2 次比较
       return C * H_out * W_out * p.kernel_size * p.kernel_size;
     }
+    case "AvgPool2d": {
+      const p = node.params as AvgPool2dParams;
+      const [/*B*/, C, H_out, W_out] = shape;
+      return 2 * C * H_out * W_out * p.kernel_size * p.kernel_size;
+    }
     case "AdaptiveAvgPool2d": {
       // 每个输出元素需要 avg，约输入区域大小次加法
       const totalElements = shape.reduce((a, b) => a * b, 1);
       return 2 * totalElements;
     }
-    case "ReLU": {
+    case "GlobalAvgPool2d": {
+      const totalElements = shape.reduce((a, b) => a * b, 1);
+      return 2 * totalElements;
+    }
+    case "ReLU":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh": {
       // 每个元素一次比较
       const totalElements = shape.reduce((a, b) => a * b, 1);
       return totalElements;
@@ -97,15 +206,58 @@ export function countFLOPs(node: NetworkNode): number {
       // 简化：4 * embed_dim^2 * seq_len（QKV投影 + out投影）
       return 4 * p.embed_dim * p.embed_dim * seq_len;
     }
+    case "LSTM":
+      return countRecurrentFLOPs(shape, node.params as LSTMParams, 4);
+    case "GRU":
+      return countRecurrentFLOPs(shape, node.params as GRUParams, 3);
+    case "RNN":
+      return countRecurrentFLOPs(shape, node.params as RNNParams, 1);
+    case "Embedding":
+    case "PositionalEncoding":
     case "Dropout":
     case "Flatten":
     case "Reshape":
     case "Split":
     case "Merge":
+    case "ResidualAdd":
       return 0;
     default:
       return 0;
   }
+}
+
+function countRecurrentParams(params: LSTMParams | GRUParams | RNNParams, gates: number): number {
+  const directions = params.bidirectional ? 2 : 1;
+  let total = 0;
+
+  for (let layer = 0; layer < params.num_layers; layer += 1) {
+    const layerInputSize = layer === 0 ? params.input_size : params.hidden_size * directions;
+    const perDirection =
+      gates * params.hidden_size * layerInputSize +
+      gates * params.hidden_size * params.hidden_size +
+      2 * gates * params.hidden_size;
+    total += perDirection * directions;
+  }
+
+  return total;
+}
+
+function countRecurrentFLOPs(
+  shape: number[],
+  params: LSTMParams | GRUParams | RNNParams,
+  gates: number
+): number {
+  const batch = params.batch_first ? shape[0] : shape[1];
+  const seqLen = params.batch_first ? shape[1] : shape[0];
+  const directions = params.bidirectional ? 2 : 1;
+  let perStep = 0;
+
+  for (let layer = 0; layer < params.num_layers; layer += 1) {
+    const layerInputSize = layer === 0 ? params.input_size : params.hidden_size * directions;
+    perStep += gates * (layerInputSize * params.hidden_size + params.hidden_size * params.hidden_size) * directions;
+  }
+
+  return 2 * batch * seqLen * perStep;
 }
 
 // ---------------------------------------------------------------------------

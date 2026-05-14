@@ -100,10 +100,16 @@ export const PARAM_FIELD_LABELS: Record<string, string> = {
   kernel_size: "卷积核大小",
   stride: "步幅",
   padding: "填充",
+  output_padding: "输出填充",
+  depth_multiplier: "深度倍增",
   in_features: "输入特征数",
   out_features: "输出特征数",
   output_size: "输出尺寸",
   num_features: "特征数量",
+  num_groups: "分组数量",
+  num_channels: "通道数量",
+  normalized_shape: "归一化形状",
+  eps: "数值稳定项",
   start_dim: "起始维度",
   end_dim: "结束维度",
   target_shape: "目标形状",
@@ -111,6 +117,13 @@ export const PARAM_FIELD_LABELS: Record<string, string> = {
   num_heads: "头数量",
   dropout: "失活比例",
   p: "失活概率",
+  vocab_size: "词表大小",
+  max_len: "最大长度",
+  input_size: "输入维度",
+  hidden_size: "隐藏维度",
+  num_layers: "层数",
+  bidirectional: "双向",
+  batch_first: "Batch 优先",
   num_branches: "分支数量",
   mode: "合并方式",
   dim: "拼接维度",
@@ -125,6 +138,31 @@ const layerMeta: Record<
     description: "提取二维空间特征的卷积层",
     visualLabel: "二维卷积",
   },
+  ConvTranspose2d: {
+    displayName: "二维转置卷积",
+    description: "用于上采样的二维转置卷积层",
+    visualLabel: "转置卷积",
+  },
+  Conv1d: {
+    displayName: "一维卷积",
+    description: "提取序列或时域局部特征的一维卷积层",
+    visualLabel: "一维卷积",
+  },
+  ConvTranspose1d: {
+    displayName: "一维转置卷积",
+    description: "用于序列上采样的一维转置卷积层",
+    visualLabel: "一维转置",
+  },
+  DepthwiseConv2d: {
+    displayName: "深度卷积",
+    description: "按通道分组的轻量二维卷积层",
+    visualLabel: "深度卷积",
+  },
+  SeparableConv2d: {
+    displayName: "可分离卷积",
+    description: "深度卷积加逐点卷积的轻量卷积层",
+    visualLabel: "可分离卷积",
+  },
   Linear: {
     displayName: "全连接",
     description: "进行线性映射的全连接层",
@@ -135,6 +173,16 @@ const layerMeta: Record<
     description: "压缩空间尺寸的最大池化层",
     visualLabel: "最大池化",
   },
+  AvgPool2d: {
+    displayName: "平均池化",
+    description: "压缩空间尺寸的平均池化层",
+    visualLabel: "平均池化",
+  },
+  GlobalAvgPool2d: {
+    displayName: "全局平均池化",
+    description: "将每个通道汇聚到 1x1 的全局平均池化层",
+    visualLabel: "全局池化",
+  },
   AdaptiveAvgPool2d: {
     displayName: "自适应均值池化",
     description: "输出固定空间尺寸的均值池化层",
@@ -144,6 +192,16 @@ const layerMeta: Record<
     displayName: "批归一化",
     description: "稳定特征分布的二维归一化层",
     visualLabel: "批归一化",
+  },
+  GroupNorm: {
+    displayName: "组归一化",
+    description: "按通道组归一化的层",
+    visualLabel: "组归一化",
+  },
+  LayerNorm: {
+    displayName: "层归一化",
+    description: "按末尾维度归一化的层",
+    visualLabel: "层归一化",
   },
   Flatten: {
     displayName: "展平",
@@ -165,10 +223,55 @@ const layerMeta: Record<
     description: "常用的非线性激活函数",
     visualLabel: "ReLU",
   },
+  GELU: {
+    displayName: "GELU 激活",
+    description: "Transformer 中常用的平滑激活函数",
+    visualLabel: "GELU",
+  },
+  SiLU: {
+    displayName: "SiLU 激活",
+    description: "也称 Swish 的平滑激活函数",
+    visualLabel: "SiLU",
+  },
+  Sigmoid: {
+    displayName: "Sigmoid 激活",
+    description: "将数值压缩到 0 到 1 的激活函数",
+    visualLabel: "Sigmoid",
+  },
+  Tanh: {
+    displayName: "Tanh 激活",
+    description: "将数值压缩到 -1 到 1 的激活函数",
+    visualLabel: "Tanh",
+  },
   Dropout: {
     displayName: "随机失活",
     description: "用于正则化的随机失活层",
     visualLabel: "随机失活",
+  },
+  Embedding: {
+    displayName: "嵌入",
+    description: "将 token 索引映射到连续向量",
+    visualLabel: "嵌入",
+  },
+  PositionalEncoding: {
+    displayName: "位置编码",
+    description: "为序列特征加入位置信息",
+    visualLabel: "位置编码",
+  },
+  LSTM: {
+    displayName: "LSTM",
+    description: "长短期记忆循环网络层",
+    visualLabel: "LSTM",
+  },
+  GRU: {
+    displayName: "GRU",
+    description: "门控循环单元层",
+    visualLabel: "GRU",
+  },
+  RNN: {
+    displayName: "RNN",
+    description: "基础循环网络层",
+    visualLabel: "RNN",
   },
   Split: {
     displayName: "分支拆分",
@@ -179,6 +282,11 @@ const layerMeta: Record<
     displayName: "分支合并",
     description: "将多个分支合并成一个张量",
     visualLabel: "分支合并",
+  },
+  ResidualAdd: {
+    displayName: "残差相加",
+    description: "将残差分支按元素相加",
+    visualLabel: "残差相加",
   },
 };
 

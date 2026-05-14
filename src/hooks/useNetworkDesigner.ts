@@ -21,7 +21,7 @@ import { useHistory } from "./useHistory";
 import type { LayerParamsMap, LayerType, NetworkNode, NetworkEdge, Shape } from "../types";
 import { wouldCreateCycle, edgeExists, generateEdgeId } from "../utils/dagEditor";
 
-type ViewMode = "list" | "visual";
+type ViewMode = "list" | "visual" | "3d";
 
 interface GeneratedCodeState {
   code: string;

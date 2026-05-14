@@ -15,6 +15,44 @@ function getParamFields(layerType: LayerType): ParamField[] {
       { key: "stride", label: "步幅", type: "number" },
       { key: "padding", label: "填充", type: "number" },
     ],
+    ConvTranspose2d: [
+      { key: "in_channels", label: "输入通道数", type: "number" },
+      { key: "out_channels", label: "输出通道数", type: "number" },
+      { key: "kernel_size", label: "卷积核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+      { key: "output_padding", label: "输出填充", type: "number" },
+    ],
+    Conv1d: [
+      { key: "in_channels", label: "输入通道数", type: "number" },
+      { key: "out_channels", label: "输出通道数", type: "number" },
+      { key: "kernel_size", label: "卷积核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+    ],
+    ConvTranspose1d: [
+      { key: "in_channels", label: "输入通道数", type: "number" },
+      { key: "out_channels", label: "输出通道数", type: "number" },
+      { key: "kernel_size", label: "卷积核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+      { key: "output_padding", label: "输出填充", type: "number" },
+    ],
+    DepthwiseConv2d: [
+      { key: "in_channels", label: "输入通道数", type: "number" },
+      { key: "kernel_size", label: "卷积核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+      { key: "depth_multiplier", label: "深度倍增", type: "number" },
+    ],
+    SeparableConv2d: [
+      { key: "in_channels", label: "输入通道数", type: "number" },
+      { key: "out_channels", label: "输出通道数", type: "number" },
+      { key: "kernel_size", label: "卷积核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+      { key: "depth_multiplier", label: "深度倍增", type: "number" },
+    ],
     Linear: [
       { key: "in_features", label: "输入特征数", type: "number" },
       { key: "out_features", label: "输出特征数", type: "number" },
@@ -24,11 +62,26 @@ function getParamFields(layerType: LayerType): ParamField[] {
       { key: "stride", label: "步幅", type: "number" },
       { key: "padding", label: "填充", type: "number" },
     ],
+    AvgPool2d: [
+      { key: "kernel_size", label: "池化核大小", type: "number" },
+      { key: "stride", label: "步幅", type: "number" },
+      { key: "padding", label: "填充", type: "number" },
+    ],
+    GlobalAvgPool2d: [],
     AdaptiveAvgPool2d: [
       { key: "output_size", label: "输出尺寸 [H, W]", type: "array" },
     ],
     BatchNorm2d: [
       { key: "num_features", label: "特征数量", type: "number" },
+    ],
+    GroupNorm: [
+      { key: "num_groups", label: "分组数量", type: "number" },
+      { key: "num_channels", label: "通道数量", type: "number" },
+      { key: "eps", label: "数值稳定项", type: "number" },
+    ],
+    LayerNorm: [
+      { key: "normalized_shape", label: "归一化形状", type: "array" },
+      { key: "eps", label: "数值稳定项", type: "number" },
     ],
     Flatten: [
       { key: "start_dim", label: "起始维度", type: "number" },
@@ -43,8 +96,41 @@ function getParamFields(layerType: LayerType): ParamField[] {
       { key: "dropout", label: "失活比例", type: "number" },
     ],
     ReLU: [],
+    GELU: [],
+    SiLU: [],
+    Sigmoid: [],
+    Tanh: [],
     Dropout: [
       { key: "p", label: "失活概率", type: "number" },
+    ],
+    Embedding: [
+      { key: "vocab_size", label: "词表大小", type: "number" },
+      { key: "embed_dim", label: "嵌入维度", type: "number" },
+    ],
+    PositionalEncoding: [
+      { key: "embed_dim", label: "嵌入维度", type: "number" },
+      { key: "max_len", label: "最大长度", type: "number" },
+    ],
+    LSTM: [
+      { key: "input_size", label: "输入维度", type: "number" },
+      { key: "hidden_size", label: "隐藏维度", type: "number" },
+      { key: "num_layers", label: "层数", type: "number" },
+      { key: "bidirectional", label: "双向", type: "select" },
+      { key: "batch_first", label: "Batch 优先", type: "select" },
+    ],
+    GRU: [
+      { key: "input_size", label: "输入维度", type: "number" },
+      { key: "hidden_size", label: "隐藏维度", type: "number" },
+      { key: "num_layers", label: "层数", type: "number" },
+      { key: "bidirectional", label: "双向", type: "select" },
+      { key: "batch_first", label: "Batch 优先", type: "select" },
+    ],
+    RNN: [
+      { key: "input_size", label: "输入维度", type: "number" },
+      { key: "hidden_size", label: "隐藏维度", type: "number" },
+      { key: "num_layers", label: "层数", type: "number" },
+      { key: "bidirectional", label: "双向", type: "select" },
+      { key: "batch_first", label: "Batch 优先", type: "select" },
     ],
     Split: [
       { key: "num_branches", label: "分支数量", type: "number" },
@@ -53,6 +139,7 @@ function getParamFields(layerType: LayerType): ParamField[] {
       { key: "mode", label: "合并方式", type: "select" },
       { key: "dim", label: "拼接维度", type: "number" },
     ],
+    ResidualAdd: [],
   };
 
   return fields[layerType];
@@ -98,7 +185,7 @@ export default function ParamsEditor({ selectedNode, onParamChange, allNodes = [
     rawValue: string,
     fieldType: "number" | "array" | "select"
   ) => {
-    let parsedValue: number | number[] | string;
+    let parsedValue: number | number[] | string | boolean;
 
     if (fieldType === "array") {
       try {
@@ -110,7 +197,8 @@ export default function ParamsEditor({ selectedNode, onParamChange, allNodes = [
         return;
       }
     } else if (fieldType === "select") {
-      parsedValue = rawValue;
+      parsedValue =
+        rawValue === "true" ? true : rawValue === "false" ? false : rawValue;
     } else {
       parsedValue = Number(rawValue);
       if (Number.isNaN(parsedValue)) {
@@ -193,6 +281,25 @@ export default function ParamsEditor({ selectedNode, onParamChange, allNodes = [
                     >
                       <option value="add">相加（残差）</option>
                       <option value="concat">拼接</option>
+                    </select>
+                  </div>
+                );
+              }
+
+              if (field.type === "select") {
+                return (
+                  <div key={field.key}>
+                    <label className="block text-xs font-medium text-purple-300/70 mb-1.5 uppercase tracking-wider">
+                      {field.label}
+                    </label>
+                    <select
+                      value={String(currentValue)}
+                      onChange={(event) => handleChange(field.key, event.target.value, field.type)}
+                      className="tech-input w-full rounded-lg px-3 py-2
+                                 text-sm text-cyan-100 font-mono bg-[#0a0a1a]"
+                    >
+                      <option value="false">否</option>
+                      <option value="true">是</option>
                     </select>
                   </div>
                 );

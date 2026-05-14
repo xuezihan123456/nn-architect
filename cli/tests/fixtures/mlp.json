@@ -1,0 +1,37 @@
+{
+  "inputShape": [1, 16],
+  "nodes": [
+    {
+      "id": "l1",
+      "type": "Linear",
+      "params": { "in_features": 16, "out_features": 32 },
+      "inputShape": [1, 16],
+      "outputShape": [1, 32],
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "r1",
+      "type": "ReLU",
+      "params": {},
+      "inputShape": [1, 32],
+      "outputShape": [1, 32],
+      "position": { "x": 200, "y": 0 }
+    },
+    {
+      "id": "l2",
+      "type": "Linear",
+      "params": { "in_features": 32, "out_features": 10 },
+      "inputShape": [1, 32],
+      "outputShape": [1, 10],
+      "position": { "x": 400, "y": 0 }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "sourceId": "l1", "targetId": "r1" },
+    { "id": "e2", "sourceId": "r1", "targetId": "l2" }
+  ],
+  "metadata": {
+    "source": "manual",
+    "tags": ["test", "mlp"]
+  }
+}

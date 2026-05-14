@@ -1,0 +1,48 @@
+{
+  "name": "mlp-mnist",
+  "description": "Simple MLP for MNIST: 784 -> 128 -> 64 -> 10",
+  "inputShape": [1, 784],
+  "nodes": [
+    {
+      "id": "fc1",
+      "type": "Linear",
+      "params": { "in_features": 784, "out_features": 128 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "relu1",
+      "type": "ReLU",
+      "params": {},
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 100, "y": 0 }
+    },
+    {
+      "id": "fc2",
+      "type": "Linear",
+      "params": { "in_features": 128, "out_features": 64 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 200, "y": 0 }
+    },
+    {
+      "id": "relu2",
+      "type": "ReLU",
+      "params": {},
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 300, "y": 0 }
+    },
+    {
+      "id": "fc3",
+      "type": "Linear",
+      "params": { "in_features": 64, "out_features": 10 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 400, "y": 0 }
+    }
+  ],
+  "edges": []
+}

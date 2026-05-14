@@ -1,0 +1,48 @@
+{
+  "name": "simple-cnn",
+  "description": "Simple CNN for CIFAR-10 sized input: conv -> relu -> pool -> flatten -> linear",
+  "inputShape": [1, 3, 32, 32],
+  "nodes": [
+    {
+      "id": "conv",
+      "type": "Conv2d",
+      "params": { "in_channels": 3, "out_channels": 32, "kernel_size": 3, "stride": 1, "padding": 1 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "relu",
+      "type": "ReLU",
+      "params": {},
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 100, "y": 0 }
+    },
+    {
+      "id": "pool",
+      "type": "MaxPool2d",
+      "params": { "kernel_size": 2, "stride": 2, "padding": 0 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 200, "y": 0 }
+    },
+    {
+      "id": "flatten",
+      "type": "Flatten",
+      "params": { "start_dim": 1, "end_dim": -1 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 300, "y": 0 }
+    },
+    {
+      "id": "fc",
+      "type": "Linear",
+      "params": { "in_features": 8192, "out_features": 10 },
+      "inputShape": null,
+      "outputShape": null,
+      "position": { "x": 400, "y": 0 }
+    }
+  ],
+  "edges": []
+}

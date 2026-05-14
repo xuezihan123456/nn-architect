@@ -6,10 +6,13 @@ interface CodePreviewProps {
   valid: boolean;
   errors: string[];
   onClose: () => void;
-  framework?: "pytorch" | "tensorflow";
+  framework?: "pytorch" | "tensorflow" | "jax";
   tfCode?: string;
   tfValid?: boolean;
   tfErrors?: string[];
+  jaxCode?: string;
+  jaxValid?: boolean;
+  jaxErrors?: string[];
 }
 
 export default function CodePreview({
@@ -21,13 +24,27 @@ export default function CodePreview({
   tfCode = "",
   tfValid = true,
   tfErrors = [],
+  jaxCode = "",
+  jaxValid = true,
+  jaxErrors = [],
 }: CodePreviewProps) {
-  const [framework, setFramework] = useState<"pytorch" | "tensorflow">(initialFramework);
+  const [framework, setFramework] = useState<"pytorch" | "tensorflow" | "jax">(initialFramework);
 
-  const displayCode = framework === "pytorch" ? code : tfCode;
-  const displayValid = framework === "pytorch" ? valid : tfValid;
-  const displayErrors = framework === "pytorch" ? errors : tfErrors;
-  const fileName = framework === "pytorch" ? "generated_network.py" : "generated_network_tf.py";
+  const displayCode = framework === "pytorch" ? code : framework === "tensorflow" ? tfCode : jaxCode;
+  const displayValid = framework === "pytorch" ? valid : framework === "tensorflow" ? tfValid : jaxValid;
+  const displayErrors = framework === "pytorch" ? errors : framework === "tensorflow" ? tfErrors : jaxErrors;
+  const fileName =
+    framework === "pytorch"
+      ? "generated_network.py"
+      : framework === "tensorflow"
+        ? "generated_network_tf.py"
+        : "generated_network_flax.py";
+  const frameworkLabel =
+    framework === "pytorch"
+      ? FRAMEWORK_TEXT.pytorch
+      : framework === "tensorflow"
+        ? FRAMEWORK_TEXT.tensorflow
+        : "JAX / Flax";
 
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(displayCode);
@@ -56,7 +73,7 @@ export default function CodePreview({
             <div>
               <div className="flex items-center gap-3">
                 <h2 className="text-base font-bold text-white">
-                  {framework === "pytorch" ? FRAMEWORK_TEXT.pytorch : FRAMEWORK_TEXT.tensorflow} 代码
+                  {frameworkLabel} 代码
                 </h2>
                 <div className="flex glass-dark rounded-lg p-0.5">
                   <button
@@ -78,6 +95,16 @@ export default function CodePreview({
                     }`}
                   >
                     {FRAMEWORK_TEXT.tensorflow}
+                  </button>
+                  <button
+                    onClick={() => setFramework("jax")}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                      framework === "jax"
+                        ? "bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 text-emerald-300"
+                        : "text-gray-500 hover:text-gray-300"
+                    }`}
+                  >
+                    JAX
                   </button>
                 </div>
               </div>
@@ -138,7 +165,7 @@ export default function CodePreview({
         <div className="flex-1 overflow-auto p-6 bg-[#0a0a12]">
           <pre className="text-sm font-mono text-gray-300 whitespace-pre leading-relaxed">
             <code>
-              {code.split("\n").map((line, index) => (
+              {displayCode.split("\n").map((line, index) => (
                 <div key={index} className="flex hover:bg-white/5 -mx-2 px-2">
                   <span className="w-12 shrink-0 text-gray-600 select-none text-right pr-4">
                     {index + 1}

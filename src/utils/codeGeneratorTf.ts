@@ -13,17 +13,36 @@ import { formatShape } from "./codeGenerator";
 function tfVarName(type: LayerType, index: number): string {
   const prefix: Record<LayerType, string> = {
     Conv2d: "conv",
+    ConvTranspose2d: "deconv",
+    Conv1d: "conv1d",
+    ConvTranspose1d: "deconv1d",
+    DepthwiseConv2d: "dwconv",
+    SeparableConv2d: "sepconv",
     Linear: "dense",
     MaxPool2d: "pool",
+    AvgPool2d: "avg_pool",
     AdaptiveAvgPool2d: "gap",
+    GlobalAvgPool2d: "global_avg_pool",
     BatchNorm2d: "bn",
+    GroupNorm: "group_norm",
+    LayerNorm: "layer_norm",
     Flatten: "flatten",
     Reshape: "reshape",
     MultiHeadAttention: "mha",
     ReLU: "relu",
+    GELU: "gelu",
+    SiLU: "silu",
+    Sigmoid: "sigmoid",
+    Tanh: "tanh",
     Dropout: "dropout",
+    Embedding: "embedding",
+    PositionalEncoding: "pos_encoding",
+    LSTM: "lstm",
+    GRU: "gru",
+    RNN: "rnn",
     Split: "split",
     Merge: "merge",
+    ResidualAdd: "residual_add",
   };
   return `${prefix[type] ?? type.toLowerCase()}${index + 1}`;
 }
@@ -35,6 +54,26 @@ function generateTfLayerLine(node: NetworkNode, varName: string): string | null 
       const { out_channels, kernel_size, stride, padding } = p as { out_channels: number; kernel_size: number; stride: number; padding: number };
       return `    ${varName} = layers.Conv2D(${out_channels}, (${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}")`;
     }
+    case "ConvTranspose2d": {
+      const { out_channels, kernel_size, stride, padding } = p as { out_channels: number; kernel_size: number; stride: number; padding: number };
+      return `    ${varName} = layers.Conv2DTranspose(${out_channels}, (${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}")`;
+    }
+    case "Conv1d": {
+      const { out_channels, kernel_size, stride, padding } = p as { out_channels: number; kernel_size: number; stride: number; padding: number };
+      return `    ${varName} = layers.Conv1D(${out_channels}, ${kernel_size}, strides=${stride}, padding="${padding > 0 ? "same" : "valid"}")`;
+    }
+    case "ConvTranspose1d": {
+      const { out_channels, kernel_size, stride, padding } = p as { out_channels: number; kernel_size: number; stride: number; padding: number };
+      return `    ${varName} = layers.Conv1DTranspose(${out_channels}, ${kernel_size}, strides=${stride}, padding="${padding > 0 ? "same" : "valid"}")`;
+    }
+    case "DepthwiseConv2d": {
+      const { kernel_size, stride, padding, depth_multiplier } = p as { kernel_size: number; stride: number; padding: number; depth_multiplier: number };
+      return `    ${varName} = layers.DepthwiseConv2D((${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}", depth_multiplier=${depth_multiplier})`;
+    }
+    case "SeparableConv2d": {
+      const { out_channels, kernel_size, stride, padding, depth_multiplier } = p as { out_channels: number; kernel_size: number; stride: number; padding: number; depth_multiplier: number };
+      return `    ${varName} = layers.SeparableConv2D(${out_channels}, (${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}", depth_multiplier=${depth_multiplier})`;
+    }
     case "Linear": {
       const { out_features } = p as { out_features: number };
       return `    ${varName} = layers.Dense(${out_features})`;
@@ -43,12 +82,24 @@ function generateTfLayerLine(node: NetworkNode, varName: string): string | null 
       const { kernel_size, stride, padding } = p as { kernel_size: number; stride: number; padding: number };
       return `    ${varName} = layers.MaxPooling2D(pool_size=(${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}")`;
     }
+    case "AvgPool2d": {
+      const { kernel_size, stride, padding } = p as { kernel_size: number; stride: number; padding: number };
+      return `    ${varName} = layers.AveragePooling2D(pool_size=(${kernel_size}, ${kernel_size}), strides=(${stride}, ${stride}), padding="${padding > 0 ? "same" : "valid"}")`;
+    }
     case "AdaptiveAvgPool2d": {
       const { output_size } = p as { output_size: number[] };
       return `    ${varName} = layers.GlobalAveragePooling2D()  # output: ${output_size.join("×")}`;
     }
+    case "GlobalAvgPool2d":
+      return `    ${varName} = layers.GlobalAveragePooling2D(keepdims=True)`;
     case "BatchNorm2d":
       return `    ${varName} = layers.BatchNormalization()`;
+    case "GroupNorm": {
+      const { num_groups } = p as { num_groups: number };
+      return `    ${varName} = layers.GroupNormalization(groups=${num_groups})`;
+    }
+    case "LayerNorm":
+      return `    ${varName} = layers.LayerNormalization()`;
     case "Flatten":
       return `    ${varName} = layers.Flatten()`;
     case "Reshape": {
@@ -62,12 +113,42 @@ function generateTfLayerLine(node: NetworkNode, varName: string): string | null 
     }
     case "ReLU":
       return `    ${varName} = layers.ReLU()`;
+    case "GELU":
+      return `    ${varName} = layers.Activation("gelu")`;
+    case "SiLU":
+      return `    ${varName} = layers.Activation("silu")`;
+    case "Sigmoid":
+      return `    ${varName} = layers.Activation("sigmoid")`;
+    case "Tanh":
+      return `    ${varName} = layers.Activation("tanh")`;
     case "Dropout": {
       const { p: prob } = p as { p: number };
       return `    ${varName} = layers.Dropout(${prob})`;
     }
+    case "Embedding": {
+      const { vocab_size, embed_dim } = p as { vocab_size: number; embed_dim: number };
+      return `    ${varName} = layers.Embedding(input_dim=${vocab_size}, output_dim=${embed_dim})`;
+    }
+    case "PositionalEncoding":
+      return `    ${varName} = layers.Layer()  # PositionalEncoding placeholder`;
+    case "LSTM": {
+      const { hidden_size, num_layers, bidirectional } = p as { hidden_size: number; num_layers: number; bidirectional: boolean };
+      const base = `layers.LSTM(${hidden_size}, return_sequences=True)`;
+      return `    ${varName} = ${bidirectional ? `layers.Bidirectional(${base})` : base}  # num_layers=${num_layers}`;
+    }
+    case "GRU": {
+      const { hidden_size, bidirectional } = p as { hidden_size: number; bidirectional: boolean };
+      const base = `layers.GRU(${hidden_size}, return_sequences=True)`;
+      return `    ${varName} = ${bidirectional ? `layers.Bidirectional(${base})` : base}`;
+    }
+    case "RNN": {
+      const { hidden_size, bidirectional } = p as { hidden_size: number; bidirectional: boolean };
+      const base = `layers.SimpleRNN(${hidden_size}, return_sequences=True)`;
+      return `    ${varName} = ${bidirectional ? `layers.Bidirectional(${base})` : base}`;
+    }
     case "Split":
     case "Merge":
+    case "ResidualAdd":
       return null;
     default:
       return `    ${varName} = layers.Layer()  # ${node.type}`;
@@ -183,10 +264,10 @@ function generateTfFunctional(network: NetworkGraph): string {
     } else if (sources.length === 1) {
       inputVar = tensorVars.get(sources[0]) ?? "inputs";
     } else {
-      // Multi-input (Merge): concat or add
+      // Multi-input (Merge/ResidualAdd): concat or add
       const mergeParams = node.params as { mode: "add" | "concat"; dim?: number };
       const branchVars = sources.map((s) => tensorVars.get(s) ?? "inputs");
-      if (mergeParams.mode === "add") {
+      if (node.type === "ResidualAdd" || mergeParams.mode === "add") {
         lines.push(`${varName}_input = ${branchVars.join(" + ")}  # Merge add`);
       } else {
         lines.push(`${varName}_input = tf.concat([${branchVars.join(", ")}], axis=${mergeParams.dim ?? 1})  # Merge concat`);

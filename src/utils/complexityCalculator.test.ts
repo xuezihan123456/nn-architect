@@ -60,6 +60,64 @@ describe("countParams", () => {
     expect(countParams(n)).toBe(1050624);
   });
 
+  it("calculates v2 learnable params conservatively", () => {
+    expect(
+      countParams(
+        makeNode("ConvTranspose2d" as never, {
+          in_channels: 16,
+          out_channels: 8,
+          kernel_size: 4,
+          stride: 2,
+          padding: 1,
+          output_padding: 0,
+        } as never)
+      )
+    ).toBe(2056);
+
+    expect(countParams(makeNode("GroupNorm" as never, { num_groups: 8, num_channels: 32 } as never))).toBe(64);
+    expect(countParams(makeNode("LayerNorm" as never, { normalized_shape: [64], eps: 0.00001 } as never))).toBe(128);
+    expect(countParams(makeNode("Embedding" as never, { vocab_size: 1000, embed_dim: 64 } as never))).toBe(64000);
+
+    expect(
+      countParams(
+        makeNode("LSTM" as never, {
+          input_size: 16,
+          hidden_size: 32,
+          num_layers: 1,
+          bidirectional: false,
+          batch_first: true,
+        } as never)
+      )
+    ).toBe(6400);
+  });
+
+  it("calculates depthwise and separable convolution params", () => {
+    expect(
+      countParams(
+        makeNode("DepthwiseConv2d" as never, {
+          in_channels: 8,
+          kernel_size: 3,
+          stride: 1,
+          padding: 1,
+          depth_multiplier: 2,
+        } as never)
+      )
+    ).toBe(160);
+
+    expect(
+      countParams(
+        makeNode("SeparableConv2d" as never, {
+          in_channels: 8,
+          out_channels: 24,
+          kernel_size: 3,
+          stride: 1,
+          padding: 1,
+          depth_multiplier: 1,
+        } as never)
+      )
+    ).toBe(288);
+  });
+
   it("returns 0 for ReLU", () => {
     const n = makeNode("ReLU", {});
     expect(countParams(n)).toBe(0);
@@ -137,6 +195,41 @@ describe("countFLOPs", () => {
     const n = makeNode("ReLU", {}, [1, 64, 112, 112]);
     // 1 * 64 * 112 * 112 = 802816
     expect(countFLOPs(n)).toBe(802816);
+  });
+
+  it("calculates FLOPs for v2 convolution and recurrent layers", () => {
+    expect(
+      countFLOPs(
+        makeNode(
+          "Conv1d" as never,
+          { in_channels: 4, out_channels: 12, kernel_size: 3, stride: 2, padding: 1 } as never,
+          [1, 12, 16]
+        )
+      )
+    ).toBe(4608);
+
+    expect(
+      countFLOPs(
+        makeNode(
+          "GRU" as never,
+          {
+            input_size: 16,
+            hidden_size: 32,
+            num_layers: 1,
+            bidirectional: false,
+            batch_first: true,
+          } as never,
+          [2, 10, 32]
+        )
+      )
+    ).toBe(184320);
+  });
+
+  it("counts elementwise v2 activation FLOPs", () => {
+    for (const layerType of ["GELU", "SiLU", "Sigmoid", "Tanh"] as const) {
+      const n = makeNode(layerType as never, {} as never, [1, 4, 8, 8]);
+      expect(countFLOPs(n)).toBeGreaterThan(0);
+    }
   });
 
   it("returns 0 for Dropout FLOPs", () => {

@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nn-architect-cli"
+version = "0.1.0"
+description = "Compile NN-Architect NetworkGraph JSON to ONNX and edge runtimes."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "NN-Architect Contributors" },
+]
+keywords = ["pytorch", "onnx", "neural-network", "compiler", "edge-deploy"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.1",
+    "numpy>=1.24",
+    "typer>=0.9",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+onnx = ["onnx>=1.15"]
+coreml = ["coremltools>=7.0"]
+tflite = ["tensorflow>=2.15"]
+tensorrt = ["tensorrt"]
+openvino = ["openvino>=2024.0"]
+all = [
+    "onnx>=1.15",
+    "coremltools>=7.0",
+    "tensorflow>=2.15",
+    "openvino>=2024.0",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+]
+
+[project.scripts]
+nna = "nn_architect_cli.__main__:main"
+nn-architect-cli = "nn_architect_cli.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/nn-architect/nn-architect"
+Issues = "https://github.com/nn-architect/nn-architect/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nn_architect_cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

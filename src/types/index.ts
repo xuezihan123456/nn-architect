@@ -11,7 +11,26 @@ export type LayerType =
   | "ReLU"
   | "Dropout"
   | "Split"
-  | "Merge";
+  | "Merge"
+  | "ConvTranspose2d"
+  | "GroupNorm"
+  | "LayerNorm"
+  | "GELU"
+  | "SiLU"
+  | "Sigmoid"
+  | "Tanh"
+  | "AvgPool2d"
+  | "GlobalAvgPool2d"
+  | "Embedding"
+  | "PositionalEncoding"
+  | "LSTM"
+  | "GRU"
+  | "RNN"
+  | "Conv1d"
+  | "ConvTranspose1d"
+  | "DepthwiseConv2d"
+  | "SeparableConv2d"
+  | "ResidualAdd";
 
 /** 形状：支持1-4维张量 */
 export type Shape = number[];
@@ -23,6 +42,49 @@ export interface Conv2dParams {
   kernel_size: number;
   stride: number;
   padding: number;
+}
+
+export interface ConvTranspose2dParams {
+  in_channels: number;
+  out_channels: number;
+  kernel_size: number;
+  stride: number;
+  padding: number;
+  output_padding: number;
+}
+
+export interface Conv1dParams {
+  in_channels: number;
+  out_channels: number;
+  kernel_size: number;
+  stride: number;
+  padding: number;
+}
+
+export interface ConvTranspose1dParams {
+  in_channels: number;
+  out_channels: number;
+  kernel_size: number;
+  stride: number;
+  padding: number;
+  output_padding: number;
+}
+
+export interface DepthwiseConv2dParams {
+  in_channels: number;
+  kernel_size: number;
+  stride: number;
+  padding: number;
+  depth_multiplier: number;
+}
+
+export interface SeparableConv2dParams {
+  in_channels: number;
+  out_channels: number;
+  kernel_size: number;
+  stride: number;
+  padding: number;
+  depth_multiplier: number;
 }
 
 /** Linear 层参数 */
@@ -38,6 +100,14 @@ export interface MaxPool2dParams {
   padding: number;
 }
 
+export interface AvgPool2dParams {
+  kernel_size: number;
+  stride: number;
+  padding: number;
+}
+
+export type GlobalAvgPool2dParams = Record<string, never>;
+
 /** AdaptiveAvgPool2d 层参数 */
 export interface AdaptiveAvgPool2dParams {
   output_size: number[];  // [H, W] 如 [1, 1] 或 [7, 7]
@@ -46,6 +116,17 @@ export interface AdaptiveAvgPool2dParams {
 /** BatchNorm2d 层参数 */
 export interface BatchNorm2dParams {
   num_features: number;
+}
+
+export interface GroupNormParams {
+  num_groups: number;
+  num_channels: number;
+  eps?: number;
+}
+
+export interface LayerNormParams {
+  normalized_shape: number[];
+  eps?: number;
 }
 
 /** Flatten 层参数 */
@@ -69,10 +150,37 @@ export interface MultiHeadAttentionParams {
 /** ReLU 层参数（无参数） */
 export type ReLUParams = Record<string, never>;
 
+export type GELUParams = Record<string, never>;
+export type SiLUParams = Record<string, never>;
+export type SigmoidParams = Record<string, never>;
+export type TanhParams = Record<string, never>;
+
 /** Dropout 层参数 */
 export interface DropoutParams {
   p: number;
 }
+
+export interface EmbeddingParams {
+  vocab_size: number;
+  embed_dim: number;
+}
+
+export interface PositionalEncodingParams {
+  embed_dim: number;
+  max_len: number;
+}
+
+export interface RecurrentParams {
+  input_size: number;
+  hidden_size: number;
+  num_layers: number;
+  bidirectional: boolean;
+  batch_first: boolean;
+}
+
+export type LSTMParams = RecurrentParams;
+export type GRUParams = RecurrentParams;
+export type RNNParams = RecurrentParams;
 
 /** Split 层参数：1输入N输出，将同一张量送入多条分支 */
 export interface SplitParams {
@@ -85,20 +193,41 @@ export interface MergeParams {
   dim: number;             // concat 时的拼接维度，默认 1（通道维）
 }
 
+export type ResidualAddParams = Record<string, never>;
+
 /** 层参数联合类型：每种层类型对应其参数接口 */
 export interface LayerParamsMap {
   Conv2d: Conv2dParams;
+  ConvTranspose2d: ConvTranspose2dParams;
+  Conv1d: Conv1dParams;
+  ConvTranspose1d: ConvTranspose1dParams;
+  DepthwiseConv2d: DepthwiseConv2dParams;
+  SeparableConv2d: SeparableConv2dParams;
   Linear: LinearParams;
   MaxPool2d: MaxPool2dParams;
+  AvgPool2d: AvgPool2dParams;
+  GlobalAvgPool2d: GlobalAvgPool2dParams;
   AdaptiveAvgPool2d: AdaptiveAvgPool2dParams;
   BatchNorm2d: BatchNorm2dParams;
+  GroupNorm: GroupNormParams;
+  LayerNorm: LayerNormParams;
   Flatten: FlattenParams;
   Reshape: ReshapeParams;
   MultiHeadAttention: MultiHeadAttentionParams;
   ReLU: ReLUParams;
+  GELU: GELUParams;
+  SiLU: SiLUParams;
+  Sigmoid: SigmoidParams;
+  Tanh: TanhParams;
   Dropout: DropoutParams;
+  Embedding: EmbeddingParams;
+  PositionalEncoding: PositionalEncodingParams;
+  LSTM: LSTMParams;
+  GRU: GRUParams;
+  RNN: RNNParams;
   Split: SplitParams;
   Merge: MergeParams;
+  ResidualAdd: ResidualAddParams;
 }
 
 /** 通用层配置 */
@@ -133,4 +262,37 @@ export interface NetworkGraph {
   edges: NetworkEdge[];
   /** 输入张量形状，如 [1, 3, 224, 224] 表示 batch=1, C=3, H=224, W=224 */
   inputShape: Shape;
+  /** v2 optional provenance and lifecycle metadata. */
+  metadata?: GraphMetadata;
+  /** Optional external or embedded model weights metadata. */
+  weights?: ModelWeights;
+  /** Optional measured or estimated benchmark records. */
+  benchmarks?: BenchmarkRecord[];
+}
+
+export interface GraphMetadata {
+  source?: "manual" | "parsed" | "llm" | "hf-hub";
+  sourceRef?: string;
+  parentArchitecture?: string;
+  tags?: string[];
+  createdAt?: number;
+  modifiedAt?: number;
+}
+
+export interface ModelWeights {
+  format: "onnx" | "safetensors";
+  data?: Uint8Array;
+  url?: string;
+  shaSum: string;
+}
+
+export interface BenchmarkRecord {
+  device: string;
+  latencyMs: {
+    p50: number;
+    p95: number;
+    p99?: number;
+  };
+  measuredAt: number;
+  runner?: "onnxruntime-web" | "static-estimate";
 }

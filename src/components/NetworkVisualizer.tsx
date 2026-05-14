@@ -185,6 +185,11 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
 
   switch (node.type) {
     case "Conv2d":
+    case "ConvTranspose2d":
+    case "Conv1d":
+    case "ConvTranspose1d":
+    case "DepthwiseConv2d":
+    case "SeparableConv2d":
       return (
         <g>
           {[0, 1, 2].map((row) => (
@@ -214,6 +219,10 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         </g>
       );
     case "Linear":
+    case "Embedding":
+    case "LSTM":
+    case "GRU":
+    case "RNN":
       return (
         <g>
           {Array.from({ length: 5 }).map((_, index) => (
@@ -258,6 +267,8 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         </g>
       );
     case "BatchNorm2d":
+    case "GroupNorm":
+    case "LayerNorm":
       return (
         <path
           d={`M${position.x - 18},${position.y + 10} Q${position.x},${position.y - 18} ${position.x + 18},${position.y + 10}`}
@@ -268,7 +279,9 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         />
       );
     case "MaxPool2d":
+    case "AvgPool2d":
     case "AdaptiveAvgPool2d":
+    case "GlobalAvgPool2d":
       return (
         <path
           d={`M${position.x - 16},${position.y - 6} L${position.x},${position.y + 12} L${position.x + 16},${position.y - 6}`}
@@ -293,6 +306,10 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         </g>
       );
     case "ReLU":
+    case "GELU":
+    case "SiLU":
+    case "Sigmoid":
+    case "Tanh":
       return (
         <polyline
           points={`${position.x - 18},${position.y + 8} ${position.x - 2},${position.y + 8} ${position.x + 16},${position.y - 12}`}
@@ -303,6 +320,7 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         />
       );
     case "Dropout":
+    case "PositionalEncoding":
       return (
         <g>
           <circle cx={position.x} cy={position.y} r={18} fill="transparent" stroke={style.primary} strokeOpacity={0.72} strokeWidth={1.4} strokeDasharray="6 4" />
@@ -321,6 +339,7 @@ function renderModuleCore(node: NetworkNode, position: { x: number; y: number })
         />
       );
     case "Merge":
+    case "ResidualAdd":
       return (
         <path
           d={`M${position.x - 12},${position.y - 10} L${position.x},${position.y + 12} M${position.x + 12},${position.y - 10} L${position.x},${position.y + 12}`}

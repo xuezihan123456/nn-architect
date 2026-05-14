@@ -1,6 +1,6 @@
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import BackendComparator from "./components/BackendComparator";
 import ChatArchitect from "./components/ChatArchitect";
 import CodePreview from "./components/CodePreview";
@@ -15,7 +15,9 @@ import ParamsEditor from "./components/ParamsEditor";
 import ParetoChart from "./components/ParetoChart";
 import PasteCodeDialog from "./components/PasteCodeDialog";
 import PixelTracePanel from "./components/PixelTracePanel";
-import TensorCube3D from "./components/TensorCube3D";
+// Heavy three.js-based 3D viewer is code-split into the "three" chunk so it
+// does not bloat the main entry. Loaded only when the user switches to 3D view.
+const TensorCube3D = lazy(() => import("./components/TensorCube3D"));
 import TemplateMarketplace from "./components/TemplateMarketplace";
 import TutorialOverlay from "./components/TutorialOverlay";
 import { useNetworkDesigner } from "./hooks/useNetworkDesigner";
@@ -482,11 +484,13 @@ function App() {
             />
           ) : (
             <main className="flex-1 min-w-0 bg-[#050814] tech-grid">
-              <TensorCube3D
-                graph={graph}
-                selectedNodeId={selectedNodeId}
-                onSelectNode={setSelectedNodeId}
-              />
+              <Suspense fallback={<div>Loading 3D…</div>}>
+                <TensorCube3D
+                  graph={graph}
+                  selectedNodeId={selectedNodeId}
+                  onSelectNode={setSelectedNodeId}
+                />
+              </Suspense>
             </main>
           )}
           <ParamsEditor selectedNode={selectedNode} onParamChange={handleParamChange} allNodes={nodes} />

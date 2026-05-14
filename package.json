@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:golden": "vitest run tests/golden",
     "preview": "vite preview",
     "electron:dev": "vite",
     "electron:build": "tsc -b && vite build && electron-builder --win",
@@ -68,6 +69,7 @@
     "vite": "^7.3.1",
     "vite-plugin-electron": "^0.29.1",
     "vite-plugin-electron-renderer": "^0.14.7",
-    "vitest": "^4.0.18"
+    "vitest": "^4.0.18",
+    "zod": "^3.25.76"
   }
 }

@@ -132,6 +132,24 @@ MIT
 
 ---
 
+## Python CLI
+
+A standalone Python package lives in [`cli/`](./cli) for compiling
+`NetworkGraph` JSON exports to ONNX (and optionally CoreML / TFLite /
+TensorRT / OpenVINO via extras).
+
+```bash
+cd cli
+pip install -e ".[dev,onnx]"
+nna export model.json --target onnx -o model.onnx
+nna check
+```
+
+See [`cli/README.md`](./cli/README.md) for the full usage guide, supported
+layer list, and extras matrix.
+
+---
+
 ## 贡献指南 / Contributing
 
 欢迎提交 Issue 和 Pull Request。
